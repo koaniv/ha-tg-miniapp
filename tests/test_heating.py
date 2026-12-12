@@ -11,6 +11,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from homeassistant.config_entries import ConfigSubentryData
+from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
@@ -237,3 +238,40 @@ async def test_action_logged_with_user_and_context(hass, client):
     assert logs and logs[0].data["entity_id"] == "switch.hp"
     assert logs[0].data["message"].startswith("A: switch.turn_on")
     assert logs[0].context.id == calls[0].context.id
+
+
+@pytest.fixture
+def saved_modes(hass_storage):
+    """Zone modes saved by a previous Home Assistant run."""
+    hass_storage["tg_miniapp.last_mode"] = {
+        "version": 1, "minor_version": 1, "key": "tg_miniapp.last_mode",
+        "data": {"last_mode": {Z1: "heat_cool", "climate.gone": 42}},
+    }
+
+
+async def test_last_modes_survive_restart(hass, saved_modes, client):
+    zone(hass, Z1, "off")
+    zone(hass, Z2, "off")
+    calls = async_mock_service(hass, "climate", "set_hvac_mode")
+    status, _ = await client.post({"action": "zones_on"})
+    assert status == 200
+    # Z1 comes back in the mode saved before the restart, Z2 has no history.
+    assert {(c.data["entity_id"], c.data["hvac_mode"]) for c in calls} == {(Z1, "heat_cool"), (Z2, "auto")}
+
+
+async def test_remembered_modes_are_saved(hass, hass_storage, client):
+    async_mock_service(hass, "climate", "set_hvac_mode")
+    status, _ = await client.post({"action": "zones_off"})
+    assert status == 200
+    # Saved after a short delay, at the latest when Home Assistant shuts down.
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
+    await hass.async_block_till_done()
+    assert hass_storage["tg_miniapp.last_mode"]["data"]["last_mode"] == {Z1: "auto", Z2: "heat_cool"}
+
+
+async def test_quick_veto_end_is_exposed(hass, client):
+    end = "2026-12-13T01:00:00+02:00"
+    hass.states.async_set(Z1, "auto", {"hvac_modes": MODES, "temperature": 23,
+                                       "quick_veto_end_date_time": end})
+    body = await client.state()
+    assert body["states"][Z1]["a"]["quick_veto_end_date_time"] == end

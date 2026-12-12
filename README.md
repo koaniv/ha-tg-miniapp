@@ -3,7 +3,7 @@
 A small Telegram Mini App served by Home Assistant itself, so no extra server is needed. It opens from your Telegram bot's menu button and shows three screens:
 
 - **Energy**: grid status and outage duration, battery SOC and time left, PV, load per phase, today's totals (Deye / Sunsynk sensors).
-- **Heating**: outdoor temperature, pressure, flow and hot-water temperature; quick toggles for away mode (until cancelled or 1/3/7 days), all heating zones (back to each zone's last mode, otherwise Schedule) and the heat pump; heating zones (current/target temperature, Off / Manual / Schedule), domestic hot water (temperature and operation mode), heat-pump heating and hot-water temperatures.
+- **Heating**: outdoor temperature, pressure, flow and hot-water temperature; quick toggles for away mode (until cancelled or 1/3/7 days), all heating zones (back to each zone's last mode, kept across Home Assistant restarts, otherwise Schedule) and the heat pump; heating zones (current/target temperature, Off / Manual / Schedule; in Schedule a new temperature is a temporary quick veto, shown with its end time), domestic hot water (temperature and operation mode), heat-pump heating and hot-water temperatures.
 
 While away mode is on, the heating zones and hot water cannot be changed (the API answers 409). When away mode ends, whoever turned it off, the zones and hot water are re-read from the cloud and shown as syncing for a few seconds. The ↻ button next to the tabs asks HA to poll every entity of the layout (at most once per minute, to respect cloud API quotas).
 - **AC**: power, mode, target temperature and fan speed for each air conditioner.

@@ -30,6 +30,7 @@ from .const import (
     HOLIDAY_DEFAULT_DAYS,
     HOLIDAY_MAX_DAYS,
     INIT_DATA_MAX_AGE,
+    LAST_MODE_SAVE_DELAY,
     PAGE_URL,
     REFRESH_COOLDOWN,
     TELEGRAM_DOMAIN,
@@ -166,8 +167,15 @@ def _state_dict(hass: HomeAssistant, entity_id: str) -> dict | None:
 
 
 def _remember_mode(hass: HomeAssistant, entity_id: str, mode: str, modes: list) -> None:
-    if mode != "off" and mode in modes:
-        hass.data[DOMAIN].setdefault("last_mode", {})[entity_id] = mode
+    if mode == "off" or mode not in modes:
+        return
+    data = hass.data[DOMAIN]
+    last = data.setdefault("last_mode", {})
+    if last.get(entity_id) == mode:
+        return
+    last[entity_id] = mode
+    if (store := data.get("last_mode_store")) is not None:
+        store.async_delay_save(lambda: {"last_mode": dict(last)}, LAST_MODE_SAVE_DELAY)
 
 
 def _resume_mode(hass: HomeAssistant, entity_id: str, modes: list) -> str | None:
