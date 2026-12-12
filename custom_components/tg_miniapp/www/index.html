@@ -412,9 +412,16 @@ function zoneCard(z) {
   const special = val(z.special);
   const specialPill = special && !["None", "NONE", "none"].includes(special) ? `<span class="pill p-warn">${esc(special)}</span>` : "";
   const status = syncPill() || pendPill(id) || (off ? offPill : attr(id, "hvac_action") === "heating" ? heatPill : "");
+  // In "Розклад" (auto) myVAILLANT applies a new temperature as a quick veto:
+  // a temporary override (3 h by default), after which the schedule resumes.
+  const vetoEnd = vetoUntil(id);
+  const vetoPill = vetoEnd && !off ? `<span class="pill p-sync" title="Тимчасова зміна, потім знову за розкладом">⏱ до ${esc(vetoEnd)}</span>` : "";
+  const vetoHint = mode === "auto" && !off
+    ? `<div class="lockline">${vetoEnd ? `Тимчасово до ${esc(vetoEnd)}, далі за розкладом.` : "У «Розкладі» зміна температури тимчасова (quick veto), потім знову за розкладом."}</div>`
+    : "";
   return `<div class="card ${lock ? "locked" : ""} ${busy[id] ? "pending" : ""}">
     <div class="row between"><div class="title">${esc(z.icon)} ${esc(z.name)}</div>
-      <div class="row" style="gap:6px">${specialPill}${status}</div></div>
+      <div class="row" style="gap:6px">${specialPill}${vetoPill}${status}</div></div>
     <div class="row between" style="margin-top:8px">
       <div><div class="big">${fmt(attr(id, "current_temperature"), 1)}°</div><div class="muted small">вологість ${fmt(num(z.humidity))}%</div></div>
       <div class="temp-ctl">
@@ -424,8 +431,16 @@ function zoneCard(z) {
       </div></div>
     <div class="seg">${ZONE_MODES.filter(([m]) => (x.a.hvac_modes || []).includes(m)).map(([m, l]) =>
       `<button class="btn ${mode === m ? "on" : ""}" data-mode="${id}" data-m="${m}" ${dis ? "disabled" : ""}>${l}</button>`).join("")}</div>
-    ${lockLine()}
+    ${lockLine() || vetoHint}
   </div>`;
+}
+
+// End of an active quick veto as "HH:MM" (today) or "DD.MM, HH:MM", else "".
+function vetoUntil(id) {
+  const end = attr(id, "quick_veto_end_date_time");
+  const t = end ? Date.parse(end) : NaN;
+  if (!Number.isFinite(t) || t <= Date.now()) return "";
+  return new Date(t).toDateString() === new Date().toDateString() ? hhmm(end) : dateTime(end);
 }
 
 const DHW_MODES = {"Manual": "Ручний", "Time Controlled": "Розклад", "Off": "Вимк", "Cylinder Boost": "Буст"};

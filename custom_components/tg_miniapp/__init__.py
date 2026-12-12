@@ -17,6 +17,7 @@ from homeassistant.const import CONF_API_KEY
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.storage import Store
 
 from .const import (
     CONF_LAYOUT,
@@ -24,6 +25,8 @@ from .const import (
     CONF_PUBLIC_URL,
     DEFAULT_MENU_TEXT,
     DOMAIN,
+    LAST_MODE_STORAGE_KEY,
+    LAST_MODE_STORAGE_VERSION,
     PAGE_URL,
     TELEGRAM_DOMAIN,
     LayoutError,
@@ -52,6 +55,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.http.register_view(ActionView())
         data["views_registered"] = True  # aiohttp routes cannot be removed
     data["active"] = True
+    await _async_load_last_modes(hass, data)
     if "pending" not in data:
         data["pending"] = PendingStore(hass)
 
@@ -87,6 +91,25 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         unsub()
     data.pop("sync_until", None)
     return True
+
+
+async def _async_load_last_modes(hass: HomeAssistant, data: dict) -> None:
+    """Restore the zones' last non-off modes saved before a restart (once per run)."""
+    if "last_mode_store" in data:
+        return
+    store: Store[dict] = Store(hass, LAST_MODE_STORAGE_VERSION, LAST_MODE_STORAGE_KEY)
+    data["last_mode_store"] = store
+    try:
+        saved = await store.async_load()
+    except Exception as err:  # noqa: BLE001 - a broken file must not break setup
+        _LOGGER.warning("Mini App: could not read saved zone modes: %s", err)
+        saved = None
+    modes = saved.get("last_mode") if isinstance(saved, dict) else None
+    if isinstance(modes, dict):
+        last = data.setdefault("last_mode", {})
+        for entity_id, mode in modes.items():
+            if isinstance(entity_id, str) and isinstance(mode, str):
+                last.setdefault(entity_id, mode)
 
 
 async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:

@@ -38,6 +38,11 @@ REFRESH_COOLDOWN = 60
 HOLIDAY_MAX_DAYS = 30
 # "Until cancelled" away mode: same length as the myVAILLANT away switch uses.
 HOLIDAY_DEFAULT_DAYS = 365
+# Last non-off mode of every heating zone, kept across Home Assistant restarts
+# so "turn heating on" brings a zone back to the mode it had (not the schedule).
+LAST_MODE_STORAGE_KEY = f"{DOMAIN}.last_mode"
+LAST_MODE_STORAGE_VERSION = 1
+LAST_MODE_SAVE_DELAY = 10
 
 # ---------------------------------------------------------------------------
 # Layout: what the Mini App shows. It is stored as JSON in the integration
@@ -233,4 +238,5 @@ EXPOSED_ATTRS = (
     "operation_list",
     "operation_mode",
     "holiday_end_date_time",
+    "quick_veto_end_date_time",
 )
